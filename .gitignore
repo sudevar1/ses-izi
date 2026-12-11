@@ -1,0 +1,23 @@
+# Python sanal ortamı ve geçici dosyalar
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Telif hakkı: şarkı ses dosyaları depoya girmez (2_onizleme_indir.py ile indirilir)
+onizlemeler/
+*.mp3
+*.wav
+
+# Scriptlerin ürettiği ara dosyalar (herkes kendi bilgisayarında üretir)
+veri/sarkilar_temiz.csv
+veri/indirme_durumu.csv
+veri/ozellikler.csv
+veri/analiz.csv
+
+# Gizli bilgiler ve editör dosyaları
+.env
+.streamlit/secrets.toml
+.vscode/
+.DS_Store
+Thumbs.db

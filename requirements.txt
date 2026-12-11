@@ -1,0 +1,10 @@
+# Projede kullanılan kütüphaneler
+pandas
+numpy
+requests
+tqdm
+librosa
+soundfile
+scikit-learn
+streamlit>=1.68
+plotly

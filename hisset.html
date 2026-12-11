@@ -1,0 +1,270 @@
+<!--
+  hisset.html : "Hisset" sekmesindeki sade görsel müzik kartı (HTML + JavaScript).
+  app.py bu dosyayı okuyup içindeki şu yer tutucuları doldurur:
+    __SES__   : mp3 dosyasının base64 hali
+    __VERI__  : bas / orta / tiz / enerji (her ~0.05 sn için 0-1), vuruş zamanları
+    __TEMPO__ : tempo (BPM)
+    __RUH__   : şarkının ruh hali, ör. "Hüzünlü & Derin"
+    __SOZ__   : zamanlı sözler [[saniye, "satır"], ...] veya null
+
+  Ekranda:
+    - Arka planda parlayan dalgalar (her bant bir dalga) ve vuruşta atan bir ışık
+    - Bas / Vokal-Orta / Tiz göstergeleri (yüzde + ince çubuk)
+    - Şarkının ruh hali ve o an öne çıkan ses
+    - O an söylenen söz satırı
+-->
+<style>
+  body { margin: 0; font-family: "Segoe UI", "Source Sans Pro", sans-serif; color: white; }
+  #kart { position: relative; overflow: hidden; border-radius: 26px; background: #0b0816;
+          padding: 22px 26px 20px; }
+  #tuval { position: absolute; inset: 0; width: 100%; height: 100%; }   /* arka plan */
+  .ust-katman { position: relative; }                                    /* tuvalin önünde */
+
+  /* Başlık */
+  #baslik { display: flex; align-items: center; gap: 14px; }
+  #ikon { width: 50px; height: 50px; border-radius: 15px; background: #111; font-size: 24px;
+          display: grid; place-items: center; border: 2px solid #a855f7;
+          box-shadow: 0 0 14px rgba(168,85,247,.6); }
+  #baslik h2 { margin: 0; font-size: 22px; letter-spacing: .5px; }
+  #baslik .alt { opacity: .6; font-size: 14px; }
+  .rozet { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #22d3ee;
+           background: rgba(34,211,238,.12); padding: 4px 10px; border-radius: 99px; margin-left: 8px;
+           vertical-align: middle; }
+  #tempo { margin-left: auto; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+           border-radius: 99px; padding: 6px 14px; font-weight: 700; font-size: 14px; }
+
+  /* Bas / Vokal / Tiz göstergeleri */
+  #bantlar { display: flex; justify-content: space-around; margin-top: 18px; padding: 12px 10px;
+             background: rgba(10,8,20,.65); border: 1px solid rgba(255,255,255,.1); border-radius: 18px;
+             backdrop-filter: blur(6px); }
+  .bant { display: flex; align-items: center; gap: 12px; }
+  .daire { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; }
+  .daire div { width: 16px; height: 16px; border-radius: 50%; }
+  .bant .ad { font-weight: 700; font-size: 15px; }
+  .bant .yuzde { font-weight: 700; font-size: 13px; margin-left: 6px; }
+  .cubuk { width: 120px; height: 7px; border-radius: 9px; background: rgba(255,255,255,.12);
+           margin-top: 6px; overflow: hidden; }
+  .cubuk div { height: 100%; width: 0%; border-radius: 9px; }
+  .ayrac { width: 1px; background: rgba(255,255,255,.12); }
+
+  #dalga-alani { height: 110px; }
+
+  /* Ruh hali etiketi */
+  #ruh { display: table; margin: 0 auto; background: rgba(10,8,20,.7);
+         border: 1px solid rgba(255,255,255,.12); border-radius: 99px; padding: 9px 20px; font-size: 16px; }
+  #ruh b { font-size: 17px; }
+  #ruh .cizgi { opacity: .35; margin: 0 10px; }
+  #ruh #simdi { opacity: .75; }
+
+  /* Söz */
+  #soz { text-align: center; margin-top: 16px; min-height: 64px; }
+  #simdiki { font-size: 26px; font-weight: 800; transition: transform .08s;
+             text-shadow: 0 0 18px rgba(0,0,0,.9); }
+  #sonraki { opacity: .45; font-size: 16px; margin-top: 4px; }
+
+  /* Kartın altı: oynatıcı ve söz ayarı */
+  audio { width: 100%; margin-top: 10px; height: 40px; }
+  details { margin-top: 6px; font-size: 14px; opacity: .9; }
+  summary { cursor: pointer; opacity: .7; }
+  #ayar { margin: 6px 0; }
+  #ayar button { background: #2d2560; color: white; border: 1px solid #6c5ce7; border-radius: 8px;
+                 padding: 2px 10px; margin-left: 4px; cursor: pointer; }
+  #liste { max-height: 160px; overflow-y: auto; background: rgba(255,255,255,.05); border-radius: 12px;
+           padding: 6px 12px; }
+  #liste div { padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+  #liste div:hover { background: rgba(255,255,255,.12); }
+  #liste .aktif { background: rgba(168,85,247,.35); font-weight: 700; }
+</style>
+
+<div id="kart">
+  <canvas id="tuval"></canvas>
+  <div class="ust-katman">
+    <div id="baslik">
+      <div id="ikon">♫</div>
+      <div>
+        <h2>Ses İzi <span class="rozet">GÖRSEL MÜZİK</span></h2>
+        <div class="alt">Frekans &amp; Duygu Tercümanı</div>
+      </div>
+      <div id="tempo">♩ __TEMPO__ BPM</div>
+    </div>
+
+    <div id="bantlar">
+      <div class="bant">
+        <div class="daire" style="background:rgba(236,72,153,.15)"><div style="background:#ec4899"></div></div>
+        <div><span class="ad">Bas</span><span class="yuzde" id="y-bas" style="color:#ec4899">%0</span>
+          <div class="cubuk"><div id="c-bas" style="background:linear-gradient(90deg,#7c3aed,#ec4899)"></div></div></div>
+      </div>
+      <div class="ayrac"></div>
+      <div class="bant">
+        <div class="daire" style="background:rgba(251,191,36,.15)"><div style="background:#fbbf24"></div></div>
+        <div><span class="ad">Vokal / Orta</span><span class="yuzde" id="y-orta" style="color:#fbbf24">%0</span>
+          <div class="cubuk"><div id="c-orta" style="background:linear-gradient(90deg,#a3e635,#fbbf24)"></div></div></div>
+      </div>
+      <div class="ayrac"></div>
+      <div class="bant">
+        <div class="daire" style="background:rgba(34,211,238,.15)"><div style="background:#22d3ee"></div></div>
+        <div><span class="ad">Tiz / Zil</span><span class="yuzde" id="y-tiz" style="color:#22d3ee">%0</span>
+          <div class="cubuk"><div id="c-tiz" style="background:linear-gradient(90deg,#3b82f6,#22d3ee)"></div></div></div>
+      </div>
+    </div>
+
+    <!-- Dalgalar için boş alan: dalgalar tuvalde tam bu kutunun ortasına çizilir -->
+    <div id="dalga-alani"></div>
+
+    <div id="ruh"><b>__RUH__</b><span class="cizgi">|</span><span id="simdi">▶ Oynat'a bas</span></div>
+
+    <div id="soz"><div id="simdiki"></div><div id="sonraki"></div></div>
+  </div>
+</div>
+
+<audio id="ses" controls src="data:audio/mpeg;base64,__SES__"></audio>
+<details id="soz-ayar">
+  <summary>📝 Sözler kaymışsa buradan ayarla</summary>
+  <div id="ayar"></div>
+  <div id="liste"></div>
+</details>
+
+<script>
+const veri = __VERI__;
+const sozler = __SOZ__;            // zamanlı söz yoksa null
+const ses = document.getElementById("ses");
+const tuval = document.getElementById("tuval");
+const c = tuval.getContext("2d");
+const $ = id => document.getElementById(id);
+
+// Bant renkleri
+const PEMBE = "236,72,153", SARI = "251,191,36", TURKUAZ = "34,211,238";
+
+// ---------------------------------------------------------------
+// SÖZLER
+// Deezer önizlemesi şarkının ortasından 30 saniye; nereden başladığını
+// bilmiyoruz. Bu kaymaya "ofset" diyoruz: şarkıdaki zaman = önizleme zamanı + ofset.
+// Listeden o an söylenen satıra tıklayınca ofset hesaplanır.
+// ---------------------------------------------------------------
+let ofset = 0;
+const sureYaz = sn => Math.floor(sn / 60) + ":" + String(Math.floor(sn % 60)).padStart(2, "0");
+
+function ayarYaz() {
+  $("ayar").innerHTML = "";
+  const metin = document.createElement("span");
+  metin.textContent = "Önizleme şarkının " + sureYaz(Math.max(0, ofset)) + " anından başlıyor. " +
+                      "Şarkıyı oynat, o an söylenen satıra tıkla.";
+  const geri = document.createElement("button"); geri.textContent = "−1 sn";
+  const ileri = document.createElement("button"); ileri.textContent = "+1 sn";
+  geri.onclick = () => { ofset -= 1; ayarYaz(); };
+  ileri.onclick = () => { ofset += 1; ayarYaz(); };
+  $("ayar").append(metin, geri, ileri);
+}
+
+if (sozler) {
+  sozler.forEach(([zaman, satir]) => {
+    const div = document.createElement("div");
+    div.textContent = sureYaz(zaman) + "  " + (satir || "♪");
+    div.onclick = () => { ofset = zaman - ses.currentTime; ayarYaz(); };
+    $("liste").appendChild(div);
+  });
+  ayarYaz();
+} else {
+  $("soz-ayar").style.display = "none";
+  $("soz").style.display = "none";
+}
+
+let sonSatir = -2;
+function sozGuncelle(renk, flas) {
+  if (!sozler) return;
+  const t = ses.currentTime + ofset;
+  let i = -1;                                  // zamanı geçmiş son satır
+  while (i + 1 < sozler.length && sozler[i + 1][0] <= t) i++;
+  $("simdiki").textContent = i >= 0 ? sozler[i][1] : "";
+  $("sonraki").textContent = i + 1 < sozler.length ? sozler[i + 1][1] : "";
+  $("simdiki").style.color = `rgb(${renk})`;
+  $("simdiki").style.transform = `scale(${1 + 0.08 * flas})`;
+  if (i !== sonSatir) {                        // listede aktif satırı işaretle
+    $("liste").querySelectorAll(".aktif").forEach(d => d.classList.remove("aktif"));
+    if (i >= 0) $("liste").children[i].classList.add("aktif");
+    sonSatir = i;
+  }
+}
+
+// ---------------------------------------------------------------
+// ÇİZİM: saniyede ~60 kez çalışır
+// ---------------------------------------------------------------
+let sonVurus = -1, flas = 0, faz = 0;
+let bas = 0, orta = 0, tiz = 0, enerji = 0;     // yumuşatılmış değerler
+
+function dalga(y0, yukseklik, renk, hiz, kalinlik) {
+  // Ekranı soldan sağa geçen yumuşak, parlayan bir sinüs dalgası
+  const W = tuval.width;
+  c.beginPath();
+  for (let x = 0; x <= W; x += 6) {
+    const y = y0 + Math.sin(x / W * 6 + faz * hiz) * yukseklik
+                 * Math.sin(x / W * Math.PI);          // kenarlarda incelsin
+    if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.strokeStyle = `rgba(${renk}, .85)`; c.lineWidth = kalinlik;
+  c.shadowColor = `rgb(${renk})`; c.shadowBlur = 18;
+  c.stroke(); c.shadowBlur = 0;
+}
+
+function ciz() {
+  tuval.width = tuval.clientWidth; tuval.height = tuval.clientHeight;   // bu aynı zamanda tuvali temizler
+  const W = tuval.width, H = tuval.height;
+  const t = ses.currentTime;
+  const k = Math.min(Math.floor(t / veri.adim), veri.enerji.length - 1);
+
+  // Değerler aniden zıplamasın diye yavaşça hedefe yaklaşıyoruz (yumuşatma)
+  const hedef = ses.paused ? 0.15 : 1;
+  bas += (veri.bas[k] * hedef - bas) * 0.2;
+  orta += (veri.orta[k] * hedef - orta) * 0.2;
+  tiz += (veri.tiz[k] * hedef - tiz) * 0.2;
+  enerji += (veri.enerji[k] * hedef - enerji) * 0.2;
+
+  // Vuruş geldiyse: ışık parlasın, telefon titresin
+  const v = veri.vurus.findIndex(x => x > t) - 1;
+  if (!ses.paused && v >= 0 && v !== sonVurus && t - veri.vurus[v] < 0.1) {
+    sonVurus = v; flas = 1;
+    if (navigator.vibrate) navigator.vibrate(60);
+  }
+  flas *= 0.9;
+  if (!ses.paused) faz += 0.03 + 0.05 * enerji;
+
+  // O an en güçlü bant -> ana renk
+  const renk = bas >= orta && bas >= tiz ? PEMBE : (orta >= tiz ? SARI : TURKUAZ);
+
+  // 1) Arka planda hafif mor ışık + ortada atan renkli ışık (büyüklük = enerji, vuruşta parlar)
+  const mor = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.6);
+  mor.addColorStop(0, "rgba(124,58,237,.25)"); mor.addColorStop(1, "rgba(124,58,237,0)");
+  c.fillStyle = mor; c.fillRect(0, 0, W, H);
+  const r = H * (0.25 + 0.25 * enerji + 0.1 * flas);
+  const isik = c.createRadialGradient(W / 2, H * 0.5, 0, W / 2, H * 0.5, r);
+  isik.addColorStop(0, `rgba(${renk}, ${0.35 + 0.35 * flas})`);
+  isik.addColorStop(1, `rgba(${renk}, 0)`);
+  c.fillStyle = isik; c.fillRect(0, 0, W, H);
+
+  // 2) Üç dalga: her bant bir dalga, yüksekliği o bandın gücü.
+  //    Dalgalar "dalga-alani" kutusunun ortasına çizilir, böylece yazıların arkasında kalmaz.
+  const alan = $("dalga-alani").getBoundingClientRect();
+  const ortaY = alan.top - tuval.getBoundingClientRect().top + alan.height / 2;
+  dalga(ortaY, 6 + 42 * bas, PEMBE, 1.0, 3);
+  dalga(ortaY, 5 + 36 * orta, SARI, 1.6, 2.5);
+  dalga(ortaY, 4 + 30 * tiz, TURKUAZ, 2.3, 2);
+
+  // 3) Göstergeler
+  for (const [ad, deger] of [["bas", bas], ["orta", orta], ["tiz", tiz]]) {
+    $("c-" + ad).style.width = Math.round(deger * 100) + "%";
+    $("y-" + ad).textContent = "%" + Math.round(deger * 100);
+  }
+  $("ikon").style.boxShadow = `0 0 ${10 + 25 * flas}px rgba(${renk}, .8)`;
+  $("ikon").style.borderColor = `rgb(${renk})`;
+
+  // 4) Şu an öne çıkan ses
+  $("simdi").textContent = ses.paused ? "▶ Oynat'a bas"
+    : renk === PEMBE ? "Davul ve bas öne çıkıyor"
+    : renk === SARI  ? "Vokal ve melodi öne çıkıyor"
+    :                  "Ziller ve ince sesler öne çıkıyor";
+
+  sozGuncelle(renk, flas);
+  requestAnimationFrame(ciz);
+}
+ciz();
+</script>

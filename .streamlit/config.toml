@@ -1,0 +1,10 @@
+# Streamlit görünüm ayarları: koyu tema ve pembe vurgu rengi
+[theme]
+base = "dark"
+primaryColor = "#ff6a88"
+backgroundColor = "#0f0c29"
+secondaryBackgroundColor = "#1d1747"
+textColor = "#eeeeee"
+
+[browser]
+gatherUsageStats = false
