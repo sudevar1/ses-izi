@@ -10,19 +10,11 @@ Uygulama dört sekmeden oluşuyor.
 
 **Keşfet:** Bir şarkı seçiyorsunuz, dinleyip sözlerini okuyabiliyorsunuz. Altta sesi en çok benzeyen şarkılar listeleniyor. Radar grafikle iki şarkının ses özelliklerini yan yana görebiliyorsunuz.
 
-![Keşfet sekmesi](ekran_goruntuleri/kesfet.png)
-
 **Müzik Haritası:** Bütün şarkılar PCA ile iki boyutlu bir haritaya yerleştirildi. Birbirine yakın noktalar, sesi birbirine benzeyen şarkılar. Harita türe ya da ses kümesine göre renklendirilebiliyor.
-
-![Müzik Haritası](ekran_goruntuleri/harita.png)
 
 **Kategoriler:** Türleri tempo, parlaklık, bas oranı gibi özelliklere göre kutu grafiği ve ısı haritasıyla karşılaştırıyor.
 
-![Kategoriler](ekran_goruntuleri/kategoriler.png)
-
 **Hisset:** Bu bölüm "duyamayan biri bir şarkıyı nasıl dinleyebilir?" sorusundan çıktı. Şarkının o anki sesi üç banda ayrılıyor: bas (250 Hz altı), vokal/orta (250-4000 Hz) ve tiz (4000 Hz üstü). Her bant kendi renginde bir dalga olarak gösteriliyor ve ses güçlendikçe dalga büyüyor. Her vuruşta ekran parlıyor, Android telefonda Chrome ile açılırsa telefon da titriyor. Ekranda ayrıca şarkının ruh hali ("Enerjik & Coşkulu", "Hüzünlü & Derin" gibi) ve o an söylenen satır yazıyor.
-
-![Hisset](ekran_goruntuleri/hisset.png)
 
 ## Nasıl çalışıyor
 
@@ -72,7 +64,7 @@ Titreşimi denemek için bilgisayar ve telefon aynı Wi-Fi'deyken terminalde ç�
 ## Ekip
 
 - **Sudenaz Var** -
-- **Asya İrem  Karademir** -
+- **Asya İrem Karademir** -
 - **Defne Günce Taşdemir** -
 - **İrem Erguvan** -
 
