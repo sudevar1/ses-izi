@@ -73,7 +73,7 @@ Titreşimi denemek için bilgisayar ve telefon aynı Wi-Fi'deyken terminalde ç�
 
 - **Sudenaz Var** -
 - **Asya İrem  Karademir** -
-- **Defne Gülce Taşdemir** -
+- **Defne Günce Taşdemir** -
 - **İrem Erguvan** -
 
 ## Kullanılan teknolojiler
